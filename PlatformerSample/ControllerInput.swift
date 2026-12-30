@@ -9,8 +9,17 @@
 //  • GCVirtualController draws an on-screen thumbstick and button that ALSO
 //    show up as a GCController – so the game reads both the same way.
 //
-//  When a real controller connects we hide the on-screen one, and bring it
-//  back when the real controller disconnects.
+//  The on-screen controls hide when you start USING a real controller, and
+//  come back when you touch the screen or the real controller disconnects.
+//
+//  Why not hide them as soon as a real controller is CONNECTED? Because
+//  connected doesn't mean someone is holding it. The iOS Simulator, for
+//  example, can report a "Gamepad" when you don't have one at all, and then
+//  there would be no way to play.
+//
+//  The Mac version has no on-screen controls (GCVirtualController is for
+//  touch screens), so it always needs a real controller. Code between
+//  `#if os(iOS)` and `#endif` is only compiled for iPhone and iPad.
 //
 
 import GameController
@@ -21,9 +30,11 @@ final class ControllerInput {
     /// that isn't perfectly centred doesn't make the player creep.
     private let deadZone: Float = 0.2
 
+    private var jumpWasDown = false
+
+    #if os(iOS)
     private let virtualController: GCVirtualController
     private var isVirtualControllerShown = false
-    private var jumpWasDown = false
     private var observers: [NSObjectProtocol] = []
 
     init() {
@@ -33,13 +44,13 @@ final class ControllerInput {
         configuration.elements = [GCInputLeftThumbstick, GCInputButtonA]
         virtualController = GCVirtualController(configuration: configuration)
 
-        // Listen for controllers being connected or disconnected.
-        let center = NotificationCenter.default
-        for name in [Notification.Name.GCControllerDidConnect, .GCControllerDidDisconnect] {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.updateVirtualController()
-            })
-        }
+        // If the real controller goes away, bring the on-screen one back.
+        // (Nothing to do when one connects: read() notices when it's used.)
+        observers.append(NotificationCenter.default.addObserver(
+            forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in
+                guard let self, !self.hasPhysicalController else { return }
+                self.showVirtualController()
+        })
     }
 
     deinit {
@@ -49,7 +60,7 @@ final class ControllerInput {
 
     /// Call once the game is on screen (the virtual controller needs a window).
     func start() {
-        updateVirtualController()
+        showVirtualController()
     }
 
     // MARK: - Showing / hiding the on-screen controller
@@ -61,17 +72,20 @@ final class ControllerInput {
         }
     }
 
-    private func updateVirtualController() {
-        if hasPhysicalController {
-            if isVirtualControllerShown {
-                virtualController.disconnect()
-                isVirtualControllerShown = false
-            }
-        } else if !isVirtualControllerShown {
-            virtualController.connect()
-            isVirtualControllerShown = true
-        }
+    /// GameScene also calls this when the screen is touched.
+    func showVirtualController() {
+        guard !isVirtualControllerShown else { return }
+        isVirtualControllerShown = true
+        virtualController.connect()
     }
+
+    private func hideVirtualController() {
+        guard isVirtualControllerShown else { return }
+        isVirtualControllerShown = false
+        virtualController.disconnect()
+    }
+
+    #endif
 
     // MARK: - Reading input
 
@@ -80,6 +94,9 @@ final class ControllerInput {
     func read() -> CharacterInput {
         var x: Float = 0
         var jumpDown = false
+        #if os(iOS)
+        var physicalControllerUsed = false
+        #endif
 
         for controller in GCController.controllers() {
             // "Extended gamepad" is the standard layout: two sticks, a d-pad,
@@ -87,11 +104,28 @@ final class ControllerInput {
             guard let pad = controller.extendedGamepad else { continue }
 
             // Use whichever of the left stick or the d-pad is pushed further.
-            for value in [pad.leftThumbstick.xAxis.value, pad.dpad.xAxis.value] where abs(value) > abs(x) {
-                x = value
+            let stick = pad.leftThumbstick.xAxis.value
+            let dpad = pad.dpad.xAxis.value
+            let padX = abs(stick) > abs(dpad) ? stick : dpad
+            if abs(padX) > abs(x) {
+                x = padX
             }
             jumpDown = jumpDown || pad.buttonA.isPressed
+
+            #if os(iOS)
+            // Is someone playing with a controller that isn't our on-screen one?
+            if controller !== virtualController.controller,
+               abs(padX) >= deadZone || pad.buttonA.isPressed {
+                physicalControllerUsed = true
+            }
+            #endif
         }
+
+        #if os(iOS)
+        if physicalControllerUsed {
+            hideVirtualController()
+        }
+        #endif
 
         var input = CharacterInput()
         input.direction = abs(x) < deadZone ? 0 : CGFloat(x)

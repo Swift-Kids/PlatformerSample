@@ -48,7 +48,7 @@ final class GameScene: SKScene {
         guard !isSetUp else { return }
         isSetUp = true
 
-        backgroundColor = UIColor(red: 0.53, green: 0.81, blue: 0.98, alpha: 1)  // sky blue
+        backgroundColor = SKColor(red: 0.53, green: 0.81, blue: 0.98, alpha: 1)  // sky blue
 
         // Gravity is in metres/second²; SpriteKit treats 150 points as 1 metre.
         physicsWorld.gravity = CGVector(dx: 0, dy: -9.8)
@@ -69,8 +69,10 @@ final class GameScene: SKScene {
         updateCameraZoom()
         cameraNode.position = cameraTarget()
 
-        // Show the on-screen controller (unless a real one is connected).
+        #if os(iOS)
+        // Show the on-screen controller. It hides once a real one is used.
         controllerInput.start()
+        #endif
     }
 
     private func setUpChaser() {
@@ -201,6 +203,14 @@ final class GameScene: SKScene {
         abs(enemy.position.x - player.position.x) < 14
             && abs(enemy.position.y - player.position.y) < 28
     }
+
+    #if os(iOS)
+    /// Touching the screen brings back the on-screen controls, if they were
+    /// hidden because a real controller was being used.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        controllerInput.showVirtualController()
+    }
+    #endif
 
     /// Runs after physics has moved everything – the best time to move the camera.
     override func didSimulatePhysics() {

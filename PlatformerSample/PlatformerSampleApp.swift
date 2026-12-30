@@ -14,6 +14,9 @@ struct PlatformerSampleApp: App {
         WindowGroup {
             ContentView()
         }
+        // The size of the window when the Mac version opens. (An iPhone game
+        // always fills the screen, so this does nothing there.)
+        .defaultSize(width: 1100, height: 520)
     }
 }
 
@@ -44,7 +47,9 @@ struct ContentView: View {
         // Tip: add .showsPhysics to debugOptions to see the physics bodies.
         SpriteView(scene: scene, debugOptions: [.showsFPS, .showsNodeCount])
             .ignoresSafeArea()
+            #if os(iOS)
             .persistentSystemOverlays(.hidden)
             .statusBarHidden()
+            #endif
     }
 }

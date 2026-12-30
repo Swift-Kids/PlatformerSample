@@ -18,9 +18,20 @@ A small iOS platformer that shows how to:
 ## Running it
 
 1. Open `PlatformerSample.xcodeproj` in Xcode.
-2. Pick an iPhone simulator and press **Run** (⌘R).
+2. Next to the Run button, pick where to run it, then press **Run** (⌘R):
+   - **An iPhone simulator**: play with the on-screen controls.
+   - **My Mac**: play with a real game controller. Pair it first in
+     *System Settings > Bluetooth*.
 3. To run on a real device, choose your team under *Signing & Capabilities*,
    and change the bundle identifier if Xcode asks you to.
+
+**Which one should I use?** Xcode 27 can't send a game controller to the iPhone
+simulator ([Apple lists it as a known issue](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes)),
+so use the Mac version, or a real iPhone, to test one. The Mac version has no
+on-screen controls and no keyboard controls, so it needs a controller.
+
+It's the same app and the same code. The few parts that only make sense on a
+touch screen are inside `#if os(iOS)` … `#endif`, so the Mac version skips them.
 
 **Controls**
 
@@ -29,11 +40,10 @@ A small iOS platformer that shows how to:
 | Walk | Thumbstick, bottom left. A light push walks slower. | Left stick or d-pad |
 | Jump | **A** button, bottom right. Hold it to jump higher. | A (Xbox) / ✕ (PlayStation) |
 
-The on-screen controller only appears when no game controller is connected.
-It hides when you pair one and comes back when you disconnect it.
-**Note:** the Simulator passes through controllers paired with your Mac.
-If you have one paired, you won't see the on-screen controls in the Simulator.
-Turn the controller off to see them.
+The on-screen controls hide as soon as you use a game controller. They come
+back when you touch the screen or the game controller disconnects.
+**Note:** the Simulator can report a "Gamepad" even when you don't have one,
+which is why the game waits for a controller to be *used*, not just connected.
 
 If you fall in a pit, you go back to the start.
 
@@ -50,7 +60,7 @@ If you fall in a pit, you go back to the start.
 | `Assets.xcassets/Tiles.spriteatlas` | The tile images. Xcode packs every image in a sprite atlas into one texture map when it builds the app. |
 | `Level.swift` | Finds the tile map in the scene and builds physics from it, merging runs of solid tiles into single bodies. |
 | `GameScene.swift` | Loaded from `GameScene.sks`. The game loop (`update`), respawning, and a camera that follows the player and stops at the level edges. |
-| `ControllerInput.swift` | `GCController` for real controllers, `GCVirtualController` for on-screen ones, connect/disconnect notifications, dead zones, and detecting when a button is first pressed. |
+| `ControllerInput.swift` | `GCController` for real controllers, `GCVirtualController` for on-screen ones, switching between the two, dead zones, and detecting when a button is first pressed. |
 | `Pathfinder.swift` | **A\* pathfinding with GameplayKit.** Builds a `GKGraph` from the tile map: one node per cell you can stand in, linked by walk, fall and jump moves. `cost(to:)` and `estimatedCost(to:)` are A\*'s g and h. Which jumps are possible is worked out with a "dry run" of each jump. |
 | `ChaserAI.swift` | `EnemyChaser`'s brain. Follows the path A\* found by producing the same `CharacterInput` a controller would, so the enemy obeys exactly the same physics as you. |
 | `Patroller.swift` | The other kind of enemy: walks a fixed list of waypoints forever. The whole route becomes one `SKAction` sequence (`run`, `move(to:duration:)`, `wait`) wrapped in `repeatForever`. The routes are set in `GameScene.setUpPatrollers()`. |
